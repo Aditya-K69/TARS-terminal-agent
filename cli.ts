@@ -48,9 +48,10 @@ export function createCli() {
     .command("ask")
     .description("Ask a question, returns a answer")
     .argument("<prompt>", "The prompt to send to the agent")
-    .action(async (prompt: string) => {
+    .option("-v, --verbose", "Show verbose output")
+    .action(async (prompt: string, opts: { verbose?: boolean }) => {
       requireOpenAIKey();
-      await runQuery(prompt);
+      await runQuery(prompt, { verbose: opts.verbose });
     });
 
   program.action(() => {
