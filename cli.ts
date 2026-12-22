@@ -2,6 +2,7 @@ import { Command } from "commander";
 import { printBanner } from "./ui/banner";
 import { requireOpenAIKey } from "./config/env";
 import chalk from "chalk";
+import { runQuery } from "./agent/run-query";
 
 export function createCli() {
   const program = new Command()
@@ -41,6 +42,15 @@ export function createCli() {
       }
       console.log(chalk.green("Node.js requirement satisfied"));
       console.log(chalk.green("API Key requirement satisfied"));
+    });
+
+  program
+    .command("ask")
+    .description("Ask a question, returns a answer")
+    .argument("<prompt>", "The prompt to send to the agent")
+    .action(async (prompt: string) => {
+      requireOpenAIKey();
+      await runQuery(prompt);
     });
 
   program.action(() => {
