@@ -8,6 +8,7 @@
   },
   "devDependencies": {
     "@types/bun": "latest",
+    "@types/figlet": "1.7.0",
     "@types/node": "^26.6.12",
     "tsx": "^4.23.16"
   },
@@ -15,6 +16,10 @@
     "typescript": "^7.1.2"
   },
   "dependencies": {
-    "commander": "^15.1.0"
+    "boxen": "^9.0.0",
+    "chalk": "^6.0.1",
+    "commander": "^15.1.0",
+    "figlet": "^1.13.1",
+    "ora": "^10.0.0"
   }
 }

@@ -1,4 +1,5 @@
 import { Command } from "commander";
+import { printBanner } from "./ui/banner";
 
 export function createCli() {
   const program = new Command()
@@ -13,6 +14,13 @@ export function createCli() {
     .description("Prints Hello, use for testing")
     .action(() => {
       console.log("Hello, I am T.A.R.S");
+    });
+
+  program
+    .command("banner")
+    .description("Display the banner")
+    .action(() => {
+      printBanner();
     });
 
   program.action(() => {
