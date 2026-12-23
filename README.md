@@ -39,6 +39,7 @@ It is built with **Bun**, **TypeScript**, **Commander**, and **@openai/agents**.
 | `ask` mode | Read-only analysis of your project |
 | `plan` mode | Produces a step-by-step implementation plan without editing |
 | `agent` mode | Full coding workflow with safe file edits |
+| Interactive chat | Persistent multi-turn sessions with slash commands |
 | Streaming UI | Live output with spinner, formatting, and tool traces |
 | Safety controls | Shell commands require approval; sensitive paths are blocked |
 | Usage accounting | Reports turns, token usage, and estimated cost |
@@ -95,6 +96,12 @@ bun index.ts doctor
 bun index.ts ask "Where is the routing logic implemented?"
 ```
 
+### Start an interactive chat session
+
+```bash
+bun index.ts chat
+```
+
 ### Plan a change
 
 ```bash
@@ -113,6 +120,15 @@ bun index.ts run "Add a README section for local development"
 bun index.ts ask "Summarize the project structure" --verbose
 ```
 
+### Chat session commands
+
+Inside `chat`, you can use:
+
+- `/help` to show available slash commands
+- `/mode agent|ask|plan` to switch modes mid-session
+- `/context` to show context and cost usage
+- `/exit` to end the session
+
 ---
 
 ## CLI Reference
@@ -123,6 +139,7 @@ bun index.ts ask "Summarize the project structure" --verbose
 | `banner` | Displays the TARS banner |
 | `doctor` | Verifies Bun and `OPENAI_API_KEY` |
 | `ask <prompt>` | Ask questions in read-only mode |
+| `chat` | Interactive chat session |
 | `run <prompt>` | Execute a coding task |
 
 ### `run` mode options
@@ -131,6 +148,8 @@ bun index.ts ask "Summarize the project structure" --verbose
 |---|---|
 | `-m, --mode <mode>` | `agent`, `ask`, or `plan` |
 | `-v, --verbose` | Show verbose stream events |
+
+The `chat` command accepts the same `-m, --mode <mode>` and `-v, --verbose` flags.
 
 ---
 

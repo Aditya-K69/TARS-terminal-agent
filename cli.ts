@@ -4,6 +4,7 @@ import { requireOpenAIKey } from "./config/env";
 import chalk from "chalk";
 import { runQuery } from "./agent/run-query";
 import { parseCliMode, type CliMode } from "./agent/modes";
+import { startChat } from "./commands/chat";
 
 function parseMode(value: string): CliMode {
   const mode = parseCliMode(value);
@@ -55,6 +56,16 @@ export function createCli() {
     .action(async (prompt: string, opts: { verbose?: boolean }) => {
       requireOpenAIKey();
       await runQuery(prompt, { mode: "ask", verbose: opts.verbose });
+    });
+
+  program
+    .command("chat")
+    .description("Interactive chat session")
+    .option("-m, --mode <mode>", "agent | ask | plan", parseMode, "agent")
+    .option("-v, --verbose", "Show verbose output")
+    .action(async (opts: { mode: CliMode; verbose?: boolean }) => {
+      requireOpenAIKey();
+      await startChat({ mode: opts.mode, verbose: opts.verbose });
     });
 
   program
