@@ -1,7 +1,8 @@
 import { Command, InvalidArgumentError } from "commander";
-import { printBanner } from "./ui/banner";
-import { requireOpenAIKey } from "./config/env";
 import chalk from "chalk";
+import { version } from "./package.json";
+import { printBanner } from "./ui/banner";
+import { login, requireOpenAIKey } from "./config/env";
 import { runQuery } from "./agent/run-query";
 import { parseCliMode, type CliMode } from "./agent/modes";
 import { startChat } from "./commands/chat";
@@ -16,36 +17,22 @@ function parseMode(value: string): CliMode {
 
 export function createCli() {
   const program = new Command()
-    .name("TARS")
+    .name("tars")
     .description(
-      "TARS, i.e. Terminal-Agent for Repos, is a CLI for day-to-day small coding tasks that uses the OpenAI Agents SDK",
+      "TARS (Terminal-Agent for Repos): a CLI for day-to-day coding tasks, built on the OpenAI Agents SDK",
     )
-    .version("0.0.1");
+    .version(version);
 
+  // The default command: plain `tars` opens a chat
   program
-    .command("hello")
-    .description("Prints Hello, use for testing")
-    .action(() => {
-      console.log("Hello, I am T.A.R.S");
-    });
-
-  program
-    .command("banner")
-    .description("Display the banner")
-    .action(() => {
-      printBanner();
-    });
-
-  program
-    .command("doctor")
-    .description("Check environment is ready")
-    .action(() => {
-      if (!Bun.markdown?.ansi) {
-        throw new Error("Please run `bun upgrade`");
-      }
+    .command("chat", { isDefault: true })
+    .description("Interactive chat session (default)")
+    .option("-m, --mode <mode>", "agent | ask | plan", parseMode, "agent")
+    .option("-v, --verbose", "Show verbose output")
+    .action(async (opts: { mode: CliMode; verbose?: boolean }) => {
       requireOpenAIKey();
-      console.log(chalk.green("✅ Bun is up to date"));
-      console.log(chalk.green("✅ OpenAI API key is set"));
+      printBanner();
+      await startChat({ mode: opts.mode, verbose: opts.verbose });
     });
 
   program
@@ -56,16 +43,6 @@ export function createCli() {
     .action(async (prompt: string, opts: { verbose?: boolean }) => {
       requireOpenAIKey();
       await runQuery(prompt, { mode: "ask", verbose: opts.verbose });
-    });
-
-  program
-    .command("chat")
-    .description("Interactive chat session")
-    .option("-m, --mode <mode>", "agent | ask | plan", parseMode, "agent")
-    .option("-v, --verbose", "Show verbose output")
-    .action(async (opts: { mode: CliMode; verbose?: boolean }) => {
-      requireOpenAIKey();
-      await startChat({ mode: opts.mode, verbose: opts.verbose });
     });
 
   program
@@ -81,9 +58,19 @@ export function createCli() {
       },
     );
 
-  program.action(() => {
-    program.help();
-  });
+  program
+    .command("login")
+    .description("Save your OpenAI API key")
+    .action(login);
+
+  program
+    .command("doctor")
+    .description("Check that TARS is ready to use")
+    .action(() => {
+      requireOpenAIKey();
+      console.log(chalk.green(`✅ TARS ${version}`));
+      console.log(chalk.green("✅ OpenAI API key found"));
+    });
 
   return program;
 }

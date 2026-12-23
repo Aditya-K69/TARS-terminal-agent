@@ -1,18 +1,41 @@
 {
   "name": "tars-terminal-agent",
-  "module": "index.ts",
+  "version": "1.0.1",
+  "description": "Terminal-Agent for Repos: a CLI for day-to-day coding tasks, built on the OpenAI Agents SDK",
   "type": "module",
-  "private": true,
+  "module": "index.ts",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Aditya-K69/TARS-terminal-agent.git"
+  },
+  "bin": {
+    "tars": "npm/tars.js"
+  },
+  "files": [
+    "agent",
+    "commands",
+    "config",
+    "ui",
+    "cli.ts",
+    "index.ts",
+    "tsconfig.json",
+    "npm"
+  ],
   "scripts": {
-    "start": "bun index.ts"
+    "start": "bun index.ts",
+    "dev": "bun --watch index.ts",
+    "typecheck": "tsc --noEmit",
+    "build": "rm -rf dist && bash build.sh",
+    "build:local": "bun build index.ts --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig --outfile bin/tars",
+    "install:local": "bun run build:local && mkdir -p ~/.local/bin && cp bin/tars ~/.local/bin/tars",
+    "prerelease": "bun run typecheck && bun run build",
+    "release": "gh release create v$npm_package_version dist/* --title v$npm_package_version --generate-notes"
   },
   "devDependencies": {
     "@types/bun": "latest",
     "@types/figlet": "1.7.0",
     "@types/node": "^26.6.12",
-    "tsx": "^4.23.16"
-  },
-  "peerDependencies": {
     "typescript": "^7.1.2"
   },
   "dependencies": {
@@ -21,8 +44,6 @@
     "boxen": "^9.0.0",
     "chalk": "^6.0.1",
     "commander": "^15.1.0",
-    "dotenv": "^18.0.10",
-    "execa": "^10.2.1",
     "fast-glob": "^3.3.3",
     "figlet": "^1.13.1",
     "ora": "^10.0.0",

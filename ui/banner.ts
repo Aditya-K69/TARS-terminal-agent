@@ -1,6 +1,9 @@
 import chalk from "chalk";
 import boxen from "boxen";
 import figlet from "figlet";
+import starWars from "figlet/fonts/Star Wars";
+
+figlet.parseFont("Star Wars", starWars);
 
 export function printBanner() {
   const title = figlet.textSync("TARS", { font: "Star Wars" });
