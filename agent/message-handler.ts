@@ -1,4 +1,4 @@
-import type { RunStreamEvent } from "@openai/agents";
+import type { RunStreamEvent, RunToolCallItem } from "@openai/agents";
 import { fmt, truncate } from "../ui/format.js";
 import { startSpinner, stopSpinner } from "../ui/spinner.js";
 
@@ -18,6 +18,15 @@ function renderMarkdown(text: string): string {
 
 function outputToString(output: unknown): string {
   return typeof output === "string" ? output : (JSON.stringify(output) ?? "");
+}
+
+// Show which command or file the built-in tools are working on
+function describeCall(call: RunToolCallItem["rawItem"]): string {
+  if (call.type === "shell_call")
+    return `Bash: ${truncate(call.action.commands.join("; "), 120)}`;
+  if (call.type === "apply_patch_call")
+    return `${call.operation.type}: ${call.operation.path}`;
+  return "name" in call ? call.name : call.type;
 }
 
 // Stop the spinner so it doesn't overwrite the line, then resume it
@@ -53,9 +62,7 @@ export function handleMessage(
         const text = item.content.trim();
         if (text) print(fmt.assistant(renderMarkdown(text)));
       } else if (item.type === "tool_call_item") {
-        const name =
-          "name" in item.rawItem ? item.rawItem.name : item.rawItem.type;
-        print(fmt.tool(`  → ${name}`));
+        print(fmt.tool(`  → ${describeCall(item.rawItem)}`));
       } else if (item.type === "tool_call_output_item") {
         const result = outputToString(item.output).trim();
         if (result) print(fmt.toolResult(`  ← ${truncate(result, 120)}`));

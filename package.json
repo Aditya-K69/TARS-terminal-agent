@@ -16,6 +16,7 @@
     "typescript": "^7.1.2"
   },
   "dependencies": {
+    "@inquirer/prompts": "^10.0.2",
     "@openai/agents": "^0.25.0",
     "boxen": "^9.0.0",
     "chalk": "^6.0.1",

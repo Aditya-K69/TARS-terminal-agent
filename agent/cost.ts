@@ -8,7 +8,13 @@ const PRICES: Record<
   "gpt-5.4-mini": { input: 0.75, cached: 0.075, output: 4.5 },
 };
 
-export function calculateCost(model: string, usage: Usage): number | undefined {
+const WEB_SEARCH_PRICE = 10 / 1000; // USD per call
+
+export function calculateCost(
+  model: string,
+  usage: Usage,
+  webSearches = 0,
+): number | undefined {
   const price = PRICES[model];
   if (!price) return undefined;
 
@@ -22,6 +28,7 @@ export function calculateCost(model: string, usage: Usage): number | undefined {
     ((usage.inputTokens - cached) * price.input +
       cached * price.cached +
       usage.outputTokens * price.output) /
-    1_000_000
+      1_000_000 +
+    webSearches * WEB_SEARCH_PRICE
   );
 }

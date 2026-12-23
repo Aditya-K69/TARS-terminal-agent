@@ -1,14 +1,23 @@
-import { Command } from "commander";
+import { Command, InvalidArgumentError } from "commander";
 import { printBanner } from "./ui/banner";
 import { requireOpenAIKey } from "./config/env";
 import chalk from "chalk";
 import { runQuery } from "./agent/run-query";
+import { parseCliMode, type CliMode } from "./agent/modes";
+
+function parseMode(value: string): CliMode {
+  const mode = parseCliMode(value);
+  if (!mode) {
+    throw new InvalidArgumentError("Use agent, ask, or plan.");
+  }
+  return mode;
+}
 
 export function createCli() {
   const program = new Command()
     .name("TARS")
     .description(
-      "TARS ie, Terminal-Agent for Repos, is a CLI for day-to-day small coding tasks that uses Open AI Agents SDK",
+      "TARS, i.e. Terminal-Agent for Repos, is a CLI for day-to-day small coding tasks that uses the OpenAI Agents SDK",
     )
     .version("0.0.1");
 
@@ -28,31 +37,38 @@ export function createCli() {
 
   program
     .command("doctor")
-    .description("Check if environment is ready")
-    .action(async () => {
-      const { execa } = await import("execa");
-      const { stdout } = await execa("node", ["-v"]);
-      if (Number(stdout.slice(1)) < 18) {
-        throw new Error("Node.js version 18 or higher is required ");
+    .description("Check environment is ready")
+    .action(() => {
+      if (!Bun.markdown?.ansi) {
+        throw new Error("Please run `bun upgrade`");
       }
-
-      const apiKey = requireOpenAIKey();
-      if (!apiKey) {
-        throw new Error("Open AI API key is not set");
-      }
-      console.log(chalk.green("Node.js requirement satisfied"));
-      console.log(chalk.green("API Key requirement satisfied"));
+      requireOpenAIKey();
+      console.log(chalk.green("✅ Bun is up to date"));
+      console.log(chalk.green("✅ OpenAI API key is set"));
     });
 
   program
     .command("ask")
-    .description("Ask a question, returns a answer")
-    .argument("<prompt>", "The prompt to send to the agent")
+    .description("Ask a question about the project (read-only)")
+    .argument("<prompt>", "The question to ask")
     .option("-v, --verbose", "Show verbose output")
     .action(async (prompt: string, opts: { verbose?: boolean }) => {
       requireOpenAIKey();
-      await runQuery(prompt, { verbose: opts.verbose });
+      await runQuery(prompt, { mode: "ask", verbose: opts.verbose });
     });
+
+  program
+    .command("run")
+    .description("Run a coding task")
+    .argument("<prompt>", "The task for the agent")
+    .option("-m, --mode <mode>", "agent | ask | plan", parseMode, "agent")
+    .option("-v, --verbose", "Show verbose output")
+    .action(
+      async (prompt: string, opts: { mode: CliMode; verbose?: boolean }) => {
+        requireOpenAIKey();
+        await runQuery(prompt, { mode: opts.mode, verbose: opts.verbose });
+      },
+    );
 
   program.action(() => {
     program.help();

@@ -5,53 +5,93 @@ import {
 } from "@openai/agents";
 import { fmt } from "../ui/format.js";
 import { startSpinner, stopSpinner } from "../ui/spinner.js";
-import { agent } from "./agent.js";
+import { createAgent } from "./agent.js";
 import { calculateCost } from "./cost.js";
-import {
-  handleMessage,
-  type MessageHandlerOptions,
-} from "./message-handler.js";
+import { handleMessage } from "./message-handler.js";
+import { buildModeOptions, type CliMode } from "./modes.js";
+import { promptBeforeToolUse } from "./permissions.js";
 
-function printSummary(stream: StreamedRunResult<any, any>) {
-  const { usage } = stream.state;
-  const cost =
-    typeof agent.model === "string"
-      ? calculateCost(agent.model, usage)
-      : undefined;
+export type RunQueryOptions = {
+  mode?: CliMode;
+  verbose?: boolean;
+};
 
-  console.log(
-    fmt.dim(
-      `${stream.currentTurn} turns · ${usage.inputTokens} in / ${usage.outputTokens} out · ` +
-        (cost === undefined ? "cost unknown" : `$${cost.toFixed(4)}`),
-    ),
-  );
-}
+export async function runQuery(prompt: string, options: RunQueryOptions = {}) {
+  const { verbose = false, mode = "agent" } = options;
+  const config = buildModeOptions(mode);
+  const abort = new AbortController();
 
-export async function runQuery(
-  prompt: string,
-  options: MessageHandlerOptions = {},
-) {
   let stream: StreamedRunResult<any, any> | undefined;
+  let webSearches = 0;
+
+  const currentCost = () =>
+    calculateCost(config.model, stream!.state.usage, webSearches);
 
   try {
-    startSpinner("Thinking...");
-    stream = await run(agent, prompt, { stream: true, maxTurns: 5 });
+    const agent = await createAgent(config);
+    const runOptions = {
+      stream: true,
+      maxTurns: config.maxTurns,
+      signal: abort.signal,
+    } as const;
 
-    for await (const event of stream) {
-      handleMessage(event, options);
+    startSpinner("Thinking...");
+    stream = await run(agent, prompt, runOptions);
+
+    while (true) {
+      for await (const event of stream) {
+        handleMessage(event, { verbose });
+
+        if (
+          event.type === "run_item_stream_event" &&
+          event.item.type === "tool_call_item"
+        ) {
+          const raw = event.item.rawItem;
+          if (raw.type === "hosted_tool_call" && raw.name === "web_search_call")
+            webSearches++;
+        }
+        if ((currentCost() ?? 0) >= config.maxBudgetUsd) abort.abort();
+      }
+      await stream.completed;
+      stopSpinner();
+
+      if (abort.signal.aborted || !stream.interruptions.length) break;
+
+      // The run is paused: ask about each pending tool call, then resume
+      for (const item of stream.interruptions) {
+        const input =
+          "action" in item.rawItem ? item.rawItem.action : item.rawItem;
+        if (await promptBeforeToolUse(item.name ?? "tool", input)) {
+          stream.state.approve(item);
+        } else {
+          stream.state.reject(item, { message: "User denied tool use" });
+        }
+      }
+
+      startSpinner("Thinking...");
+      stream = await run(agent, stream.state, runOptions);
     }
-    await stream.completed;
-    stopSpinner();
   } catch (error) {
     stopSpinner();
     if (error instanceof MaxTurnsExceededError) {
       console.error(fmt.error("Stopped: max turns reached"));
-    } else {
+    } else if (!abort.signal.aborted) {
       console.error(fmt.error("Error: "), error);
     }
     process.exitCode = 1;
   }
 
-  // Failed runs still use tokens, so report them too
-  if (stream) printSummary(stream);
+  stopSpinner();
+  if (abort.signal.aborted) console.error(fmt.error("Stopped: budget reached"));
+
+  if (stream) {
+    const { usage } = stream.state;
+    const cost = currentCost();
+    console.log(
+      fmt.dim(
+        `${stream.currentTurn} turns · ${usage.inputTokens} in / ${usage.outputTokens} out · ` +
+          (cost === undefined ? "cost unknown" : `$${cost.toFixed(4)}`),
+      ),
+    );
+  }
 }
